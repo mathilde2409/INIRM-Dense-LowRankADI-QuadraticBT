@@ -5,7 +5,7 @@ description = "Troncature équilibrée quadratique (Burgers 1D) : Lyapunov dense
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
-    "jax>=0.12.1",
+    "jax==0.4.38",
     "matplotlib>=3.11.2",
 ]
 
