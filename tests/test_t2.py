@@ -95,12 +95,12 @@ def test_hankel_values_sorted_positive(bt):
 
 
 def test_shapes(bt):
-    assert bt.Vk.shape == (N, K) and bt.Wk.shape == (N, K)
+    assert bt.Vk.shape == (N, K) and bt.Wk.shape == (K, N)
     assert bt.Ak.shape == (K, K) and bt.Bk.shape == (K, 1) and bt.Ck.shape == (1, K)
 
 
 def test_biorthogonal(bt):
-    assert jnp.allclose(bt.Wk.T @ bt.Vk, jnp.eye(K), atol=1e-8)
+    assert jnp.allclose(bt.Wk @ bt.Vk, jnp.eye(K), atol=1e-8)
 
 
 def test_balanced(gramians, bt):
@@ -108,7 +108,7 @@ def test_balanced(gramians, bt):
     P, O = gramians
     Sk = jnp.diag(bt.sigma[:K])
     tol = 1e-8 * bt.sigma[0]
-    assert jnp.allclose(bt.Wk.T @ P @ bt.Wk, Sk, atol=tol)
+    assert jnp.allclose(bt.Wk @ P @ bt.Wk.T, Sk, atol=tol)
     assert jnp.allclose(bt.Vk.T @ O @ bt.Vk, Sk, atol=tol)
 
 

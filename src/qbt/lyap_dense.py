@@ -16,12 +16,13 @@ def lyap_residual(A, X, F, transpose=False):
     FFt = F @ F.T
     return jnp.linalg.norm(M @ X + X @ M.T + FFt) / jnp.linalg.norm(FFt)
 
-# Functions that fully solves the Lyapunov equations: cost O(n^3)
-
+# Functions that fully solves the Lyapunov equations for a SYMMETRIC A (which we will have in our case) (cost O(n^3))
+# For non-sym A, we need a second call of eigh on A^T for the observability gramian
 def lyap_dense(A, B, C):
-    eig, Q = jnp.linalg.eigh(A)                # A = Q diag(eig) Q^T
-    denom = eig[:, None] + eig[None, :]        # matrice des (lam_i + lam_j)
-    Bt, Ct = Q.T @ B, Q.T @ C.T                # B et C^T dans la base propre de A
+    assert jnp.allclose(A, A.T), "lyap_dense suppose A symétrique"
+    eig, Q = jnp.linalg.eigh(A)                
+    denom = eig[:, None] + eig[None, :]        
+    Bt, Ct = Q.T @ B, Q.T @ C.T                
     P = Q @ (-(Bt @ Bt.T) / denom) @ Q.T
     O = Q @ (-(Ct @ Ct.T) / denom) @ Q.T
 
