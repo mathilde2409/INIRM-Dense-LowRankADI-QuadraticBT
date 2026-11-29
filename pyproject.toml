@@ -1,0 +1,23 @@
+[project]
+name = "qbt"
+version = "0.1.0"
+description = "Troncature équilibrée quadratique (Burgers 1D) : Lyapunov dense contre low-rank ADI"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "jax>=0.12.1",
+    "matplotlib>=3.11.2",
+]
+
+[build-system]
+requires = ["uv_build>=0.12.13,<0.13.0"]
+build-backend = "uv_build"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+    "scipy>=1.18.1",
+]
