@@ -58,14 +58,7 @@ def gramians_quad(A,B,C,D1,shifts,tol, tol_comp=1e-8):
     #test compression
     print("Compression error R1:",compression_error(R1, R1_compressed))
     print("Compression error S1:",compression_error(S1, S1_compressed))
-    #test residual 
-    P1 = R1_compressed @ R1_compressed.T
-    Q1 = S1_compressed @ S1_compressed.T
-    print("Residual P1:",lyap_residual(A, P1, B))
-    print("Residual Q1:",lyap_residual(A, Q1, C.T, transpose=True))
     
-    
-
     #step 2, quadratic factors
     KP = compute_KP(R1_compressed, D1,H_apply)
     KQ = compute_KQ(R1_compressed, S1_compressed,D1, H2_apply)
@@ -73,11 +66,10 @@ def gramians_quad(A,B,C,D1,shifts,tol, tol_comp=1e-8):
     print("KP shape:", KP.shape)
     print("KQ shape:", KQ.shape)
     #verify that the computation of KP and KQ is ok 
-    FP_quad = P1 * (D1 @ P1 @ D1.T)
-    FQ_quad = D1.T @ (P1 * Q1) @ D1
-    print("KP error:",relative_error(KP @ KP.T, FP_quad))
-    print("KQ error:",relative_error(KQ @ KQ.T, FQ_quad))
-
+    #FP_quad = P1 * (D1 @ P1 @ D1.T)
+    #FQ_quad = D1.T @ (P1 * Q1) @ D1
+    #print("KP error:",relative_error(KP @ KP.T, FP_quad))
+    #print("KQ error:",relative_error(KQ @ KQ.T, FQ_quad))
     GP = jnp.column_stack([B, KP])
     GQ = jnp.column_stack([C.T, KQ])
     #print shape
@@ -94,6 +86,7 @@ def gramians_quad(A,B,C,D1,shifts,tol, tol_comp=1e-8):
     S = lr_adi(dl_T,d_T,du_T, GQ_compressed, shifts, tol)#since we apply to A.T
     R_compressed=compress_factor(R,tol_comp)
     S_compressed=compress_factor(S,tol_comp)
+
     #print shape
     print("R shape before compression:", R.shape)
     print("S shape before compression:", S.shape)
@@ -102,14 +95,15 @@ def gramians_quad(A,B,C,D1,shifts,tol, tol_comp=1e-8):
     #compression error
     print("Compression error R:",compression_error(R, R_compressed))
     print("Compression error S:",compression_error(S, S_compressed))
-    #test residual 
-    PT = R_compressed @ R_compressed.T
-    QT = S_compressed @ S_compressed.T
-    print("Residual PT:",lyap_residual(A, PT, GP))
-    print("Residual QT:",lyap_residual(A, QT, GQ, transpose=True))
-
-
-    return R_compressed,S_compressed,R1
+   
+    return {
+        "R": R_compressed,
+        "S": S_compressed,
+        "R1": R1_compressed,
+        "S1": S1_compressed,
+        "GP": GP_compressed,
+        "GQ": GQ_compressed
+    }
 
 
 def gramians_quad_dens(A,B,C,D1):
@@ -119,6 +113,13 @@ def gramians_quad_dens(A,B,C,D1):
     FP = B @ B.T + P1 * (D1 @ P1 @ D1.T)
     FQ = C.T @ C + D1.T @ (P1 * Q1) @ D1
     #step3, truncated quadratic gramians
-    PT = solve_lyap_dense(A, FP)
-    QT = solve_lyap_dense(A.T, FQ)
-    return  PT, QT,P1
+    P = solve_lyap_dense(A, FP)
+    Q = solve_lyap_dense(A.T, FQ)
+    return {
+        "P": P,
+        "Q": Q,
+        "P1": P1,
+        "Q1": Q1,
+        "FP": FP,
+        "FQ": FQ
+    }

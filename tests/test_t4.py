@@ -27,16 +27,32 @@ print("Eigenvalue magnitude bounds:", eig_min, eig_max)
 print("Shifts:", shifts)
 
 # Compute truncated Gramian factors
-R_lowrank, S_lowrank, R1= gramians_quad(A, B, C, D1, shifts, tol)
+results_lr= gramians_quad(A, B, C, D1, shifts, tol)
+
+R = results_lr["R"]
+S = results_lr["S"]
+R1 = results_lr["R1"]
+S1 = results_lr["S1"]
+P1 = R1 @ R1.T
+Q1 = S1 @ S1.T
+PT = R @ R.T
+QT = S @ S.T
 
 #compute dense Gramians factors 
-PT,QT,P1=gramians_quad_dens(A,B,C,D1)
+results_dense=gramians_quad_dens(A,B,C,D1)
 
-error_ADI=jnp.linalg.norm(P1-R1@R1.T,ord='fro')/jnp.linalg.norm(P1,ord='fro')
-print("error from ADI for the reachability is:",error_ADI)
-error_reachability=jnp.linalg.norm(PT-R_lowrank@R_lowrank.T,ord='fro')/jnp.linalg.norm(PT,ord='fro')
-error_observability=jnp.linalg.norm(QT-S_lowrank@S_lowrank.T,ord='fro')/jnp.linalg.norm(QT,ord='fro')
-print("error from low rank approx for the reachability is:",error_reachability)
-print("error from low rank approx for the observability is:",error_observability)
+#some error
+# Relative errors
+print("Error P1:", relative_error(P1, results_dense["P1"]))
+print("Error Q1:", relative_error(Q1, results_dense["Q1"]))
 
+print("Error PT:", relative_error(PT, results_dense["P"]))
+print("Error QT:", relative_error(QT, results_dense["Q"]))
 
+# Residuals
+print("Residual P1:", lyap_residual(A, P1, B))
+print("Residual Q1:", lyap_residual(A, Q1, C.T, transpose=True))
+
+print("Residual PT:", lyap_residual(A, PT, results_lr["GP"]))
+
+print("Residual QT:", lyap_residual(A, QT, results_lr["GQ"], transpose=True))
