@@ -28,5 +28,16 @@ def lyap_dense(A, B, C):
 
     # P and O are symmetric in the theory. To ensure we have that, we delete the asymetry that might come from the round offs.
     return 0.5 * (P + P.T), 0.5 * (O + O.T)
+
+#more general case, to be able to solve the dense quadratic system 
+def solve_lyap_dense(A, F):
+    # Solve A X + X A.T + F = 0
+    # Assuming A is symmetric
+
+    eig, U = jnp.linalg.eigh(A)
+    denom = eig[:, None] + eig[None, :]
+    Ft = U.T @ F @ U
+    X = U @ (-Ft / denom) @ U.T
+    return 0.5 * (X + X.T)
     
 

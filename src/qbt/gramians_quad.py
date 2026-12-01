@@ -6,7 +6,7 @@ from qbt.lyap_dense import *
 
 
 def H2_apply(a,b,D1):
-    return -(D1.T@(a*b))#we need this for the observavility
+    return -(D1.T @ (a * b))#we need this for the observavility 
 
 def compute_KP(R1, D1, H_apply):
     KP = jax.vmap(jax.vmap(H_apply,in_axes=(None, 1, None),out_axes=1),in_axes=(1, None, None),out_axes=1 )(R1, R1, D1)
@@ -40,6 +40,7 @@ def compression_error(Z, Z_compressed):
 
 def relative_error(X, X_ref):
     return (jnp.linalg.norm(X - X_ref, ord="fro")/jnp.linalg.norm(X_ref, ord="fro"))
+
 
 def gramians_quad(A,B,C,D1,shifts,tol, tol_comp=1e-8): 
     #step1, solve the Lyapunov system using ADI algo
@@ -108,4 +109,16 @@ def gramians_quad(A,B,C,D1,shifts,tol, tol_comp=1e-8):
     print("Residual QT:",lyap_residual(A, QT, GQ, transpose=True))
 
 
-    return R_compressed,S_compressed
+    return R_compressed,S_compressed,R1
+
+
+def gramians_quad_dens(A,B,C,D1):
+    #step 1
+    P1, Q1 = lyap_dense(A, B, C)#since lyap_dense sol directly both 
+    #step2
+    FP = B @ B.T + P1 * (D1 @ P1 @ D1.T)
+    FQ = C.T @ C + D1.T @ (P1 * Q1) @ D1
+    #step3, truncated quadratic gramians
+    PT = solve_lyap_dense(A, FP)
+    QT = solve_lyap_dense(A.T, FQ)
+    return  PT, QT,P1
