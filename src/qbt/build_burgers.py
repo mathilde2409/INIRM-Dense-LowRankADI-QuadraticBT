@@ -20,4 +20,4 @@ def build_burgers(n,nu=0.1,input_zone=(0.1, 0.2), sensor_zone=(0.7, 0.8)):
     return A,B,C,D1,xi
 
 def H_apply(a, b,D1):
-    return -a * (D1 @ b)
+    return  a * (D1 @ b) 
