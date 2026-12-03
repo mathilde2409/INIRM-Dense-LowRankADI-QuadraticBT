@@ -26,39 +26,25 @@ def simulate_fom(A, B, C, D1, w, t_eval):
     return {"t": sol.t, "x": sol.y,"y": y}
 
 
-def simulate_rom(Ar, Br, Cr, Hr, w, t_eval):
+def simulate_rom(rom, w, t_eval):
 
-    r = Ar.shape[0]
+    k = rom.Ak.shape[0]
 
     # Initial condition
-    xr0 = np.zeros(r)
+    xr0 = np.zeros(k)
 
     # Reduced-order dynamics
     def rhs(t, xr):
-        return (
-            Ar @ xr
-            + Hr @ jnp.kron(xr, xr)
-            + Br[:, 0] * w(t)
-        )
+        return (rom.Ak @ xr+ rom.Hk @ jnp.kron(xr, xr)+ rom.Bk[:, 0] * w(t))
 
     sol = solve_ivp(rhs,(t_eval[0], t_eval[-1]),xr0,t_eval=t_eval,method="BDF",rtol=1e-8,atol=1e-10)
 
     if not sol.success:
         raise RuntimeError(sol.message)
 
-    y = Cr @ sol.y
+    y = rom.Ck @ sol.y
 
     return {"t": sol.t, "x": sol.y,"y": y }
 
 
-#test
-n = 50
-A, B, C, D1, xi = build_burgers(n)
-
-def w(t):
-    return 0.1
-
-
-t_eval = np.linspace(0.0, 5.0, 200)
-u0 = np.zeros(n)
 
