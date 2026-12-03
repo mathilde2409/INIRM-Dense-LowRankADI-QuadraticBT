@@ -31,7 +31,8 @@ def sr_bt(A, B, C, R, L, k):
     S_inv_sqrt = jnp.diag(s[:k] ** (-1 / 2))
     Vk = R @ V_t[:k,:].T @ (S_inv_sqrt)       # k 1st columns of T
     Wk = S_inv_sqrt @ U[:,:k].T @ L.T         # K first rows of T^(-1)
-
+    if k > len(s):
+        raise ValueError("k exceeds the available balancing rank")#for debugging purposes
     Ak = Wk @ A @ Vk
     Bk = Wk @ B
     Ck = C @ Vk    
