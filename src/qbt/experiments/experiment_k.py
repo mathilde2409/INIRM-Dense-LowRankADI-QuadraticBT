@@ -4,11 +4,11 @@ jax.config.update("jax_enable_x64", True)
 import numpy as np
 import matplotlib.pyplot as plt
 from qbt.build_burgers import build_burgers
-from qbt.gramians_quad import gramians_quad, relative_error
-from qbt.lr_adi import laplacian_eig_bounds, log_shifts
+from qbt.gramians_quad_comp import *
 from qbt.ROM_quad import *
 from qbt.simulate_burgers import simulate_fom, simulate_rom
 from pathlib import Path
+
 PLOTS_DIR = Path(__file__).resolve().parent / "plots"
 PLOTS_DIR.mkdir(parents=True, exist_ok=True)
 # 1. Parameters
@@ -19,7 +19,7 @@ PLOTS_DIR.mkdir(parents=True, exist_ok=True)
 n = 150
 nu = 0.1
 J = 10
-tol = 1e-10
+tol_adi = 1e-8
 tol_comp = 1e-12
 
 k_values = [1, 2, 3, 4, 5, 8, 10, 15, 20,25]
@@ -37,7 +37,7 @@ A, B, C, D1, xi = build_burgers(n, nu=nu)
 eig_min, eig_max = laplacian_eig_bounds(n, nu)
 shifts = log_shifts(eig_min, eig_max, J)
 
-results_lr = gramians_quad( A, B, C, D1, shifts, tol, tol_comp)
+results_lr = gramians_quad_comp( A, B, C, D1, shifts, tol_adi, tol_comp)
 R = results_lr["R"]
 S = results_lr["S"]
 
@@ -47,13 +47,16 @@ Q = results_dense["Q"]
 R_dense = psd_factor(P)
 S_dense = psd_factor(Q)
 
+# Check the accuracy of the compressed LR-ADI
+print("Relative error P:",relative_error(R @ R.T, P))
+print("Relative error Q:",relative_error(S @ S.T, Q))
+
 # 4. Simulate the FOM
 fom_sol = simulate_fom(A, B, C, D1, w, t_eval)
 
 # 5. Simulate the ROM for different values of k
 errors_lr = []
 errors_dense = []
-
 
 plt.figure(figsize=(8, 5))
 plt.plot(t_eval, fom_sol["y"].flatten(),label="FOM", color="black", linewidth=2)

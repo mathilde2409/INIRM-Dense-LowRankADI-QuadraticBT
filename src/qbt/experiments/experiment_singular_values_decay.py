@@ -4,7 +4,7 @@ import jax.numpy as jnp
 import numpy as np
 import matplotlib.pyplot as plt
 from qbt.build_burgers import build_burgers
-from qbt.gramians_quad import *
+from qbt.gramians_quad_comp import *
 from qbt.lr_adi import laplacian_eig_bounds, log_shifts
 from pathlib import Path
 from qbt.sr_bt import *
@@ -17,7 +17,7 @@ PLOTS_DIR.mkdir(parents=True, exist_ok=True)
 n = 150
 nu = 0.1
 J = 10
-tol = 1e-10
+tol = 1e-8
 tol_comp = 1e-12
 
 # Build the full-order model
@@ -27,7 +27,7 @@ A, B, C, D1, xi = build_burgers(n, nu=nu)
 eig_min, eig_max = laplacian_eig_bounds(n, nu)
 shifts = log_shifts(eig_min, eig_max, J)
 
-results_lr = gramians_quad(A, B, C, D1, shifts, tol, tol_comp)
+results_lr = gramians_quad_comp(A, B, C, D1, shifts, tol, tol_comp)
 R = results_lr["R"]
 S = results_lr["S"]
 R1 = results_lr["R1"]

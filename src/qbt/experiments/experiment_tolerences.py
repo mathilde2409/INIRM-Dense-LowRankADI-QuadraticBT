@@ -5,11 +5,11 @@ import numpy as np
 import matplotlib.pyplot as plt
 from pathlib import Path
 from qbt.build_burgers import build_burgers
-from qbt.gramians_quad import *
 from qbt.lr_adi import laplacian_eig_bounds, log_shifts
 from qbt.ROM_quad import build_rom
 from qbt.sr_bt import psd_factor
 from qbt.simulate_burgers import simulate_fom, simulate_rom
+from qbt.gramians_quad_comp import *
 
 
 PLOTS_DIR = Path(__file__).resolve().parent / "plots"
@@ -32,6 +32,8 @@ def w(t):
 tolerances = [
     (1e-8, 1e-8),
     (1e-10, 1e-8),
+    (1e-8, 1e-10),
+    (1e-10, 1e-10),
     (1e-8, 1e-12),
     (1e-10, 1e-12)
 ]
@@ -73,7 +75,7 @@ results = {}
 for tol, tol_comp in tolerances:
 
     print(f"\nADI tol = {tol}, compression tol = {tol_comp}")
-    results_lr = gramians_quad(A, B, C, D1, shifts, tol, tol_comp)
+    results_lr = gramians_quad_comp(A, B, C, D1, shifts, tol, tol_comp)
     R = results_lr["R"]
     S = results_lr["S"]
     sigma = jnp.linalg.svd(S.T @ R, compute_uv=False)

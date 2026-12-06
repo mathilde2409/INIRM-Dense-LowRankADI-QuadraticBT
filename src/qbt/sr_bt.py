@@ -28,11 +28,11 @@ def psd_factor(P, rtol=1e-14):
 # function building the ROM following the steps seen in class
 def sr_bt(A, B, C, R, L, k):
     U, s, V_t = jnp.linalg.svd(L.T@R, full_matrices = False)
+    if k > len(s):
+        raise ValueError("k exceeds the available balancing rank")#for debugging purposes
     S_inv_sqrt = jnp.diag(s[:k] ** (-1 / 2))
     Vk = R @ V_t[:k,:].T @ (S_inv_sqrt)       # k 1st columns of T
     Wk = S_inv_sqrt @ U[:,:k].T @ L.T         # K first rows of T^(-1)
-    if k > len(s):
-        raise ValueError("k exceeds the available balancing rank")#for debugging purposes
     Ak = Wk @ A @ Vk
     Bk = Wk @ B
     Ck = C @ Vk    
