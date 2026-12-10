@@ -1,13 +1,14 @@
-"""Tests T3 : LR-ADI contre le dense (Contrôle 1, n = 100).
+# Tests LR-ADI: its factors recover the dense Gramians and give the same ROM.
+"""T3 tests: LR-ADI against the dense solver (Check 1, n = 100).
 
-Lancer depuis la racine du dépôt :   uv run pytest -v tests/test_t3.py
-Tant que les TODO ne sont pas codés, seuls les tests des outils passent.
+Run from the repository root:   uv run pytest -v tests/test_t3.py
+Until the TODOs are implemented, only the utility tests pass.
 """
 
 import jax.numpy as jnp
 import pytest
 
-import qbt  # noqa: F401  (active le float64)
+import qbt  # noqa: F401
 from qbt.lr_adi import laplacian_eig_bounds, log_shifts, lr_adi, tridiag_diagonals
 from qbt.lyap_dense import lyap_dense, lyap_residual
 from qbt.model_tmp import build_linear_tmp
@@ -49,8 +50,6 @@ def _rel(X, Y):
     return jnp.linalg.norm(X - Y) / jnp.linalg.norm(Y)
 
 
-# --- Outils (passent déjà) ----------------------------------------------------
-
 def test_diagonals_rebuild_A(model, diags):
     A = model[0]
     dl, d, du = diags
@@ -61,13 +60,11 @@ def test_diagonals_rebuild_A(model, diags):
 
 
 def test_eig_bounds_exact(model):
-    lam = -jnp.linalg.eigvalsh(model[0])  # valeurs propres de A, en valeur absolue
+    lam = -jnp.linalg.eigvalsh(model[0])
     lmin, lmax = laplacian_eig_bounds(N, NU)
     assert jnp.isclose(lmin, lam.min(), rtol=1e-10)
     assert jnp.isclose(lmax, lam.max(), rtol=1e-10)
 
-
-# --- log_shifts ---------------------------------------------------------------
 
 def test_shifts(shifts):
     lmin, lmax = laplacian_eig_bounds(N, NU)
@@ -75,15 +72,12 @@ def test_shifts(shifts):
     assert jnp.all(shifts < 0)
     assert jnp.isclose(jnp.abs(shifts).min(), lmin, rtol=1e-10)
     assert jnp.isclose(jnp.abs(shifts).max(), lmax, rtol=1e-10)
-    # répartis en échelle log : rapports constants entre shifts consécutifs
     ratios = jnp.sort(jnp.abs(shifts))[1:] / jnp.sort(jnp.abs(shifts))[:-1]
     assert jnp.allclose(ratios, ratios[0], rtol=1e-8)
 
 
-# --- lr_adi : Contrôle 1 ------------------------------------------------------
-
 def test_controle1_P(dense, factors):
-    """Le coeur du Contrôle 1 : Z_P Z_P^T redonne le P1 dense."""
+    """The core of Check 1: Z_P Z_P^T recovers the dense P1."""
     P, _ = dense
     Z_P, _ = factors
     assert _rel(Z_P @ Z_P.T, P) < 1e-8
@@ -105,20 +99,18 @@ def test_residuals(model, factors):
 def test_factors_are_thin(factors):
     for Z in factors:
         assert Z.shape[0] == N
-        assert Z.shape[1] < N  # moins de colonnes que n (Penzl : multiple de l*m)
+        assert Z.shape[1] < N
 
 
 def test_block_rhs(model, diags, shifts):
-    """G à plusieurs colonnes (ce sera le cas en T4) : comparé au dense."""
+    """G with several columns (as will be the case in T4): compared with the dense solver."""
     A, B, C = model
-    G = jnp.hstack([B, C.T])  # (n, 2)
+    G = jnp.hstack([B, C.T])
     Z = lr_adi(*diags, G, shifts, tol=TOL)
     X, _ = lyap_dense(A, G, C)
-    assert Z.shape[1] % 2 == 0  # chaque itération ajoute 2 colonnes
+    assert Z.shape[1] % 2 == 0
     assert _rel(Z @ Z.T, X) < 1e-8
 
-
-# --- ADI à la place de l'étape 1 du cours ------------------------------------
 
 def _transfer(A, B, C, w):
     n = A.shape[0]
@@ -126,7 +118,7 @@ def _transfer(A, B, C, w):
 
 
 def test_sr_bt_with_adi_factors(model, dense, factors):
-    """sr_bt avec Z_P, Z_O donne le même ROM qu'avec les facteurs denses."""
+    """sr_bt with Z_P, Z_O gives the same ROM as with the dense factors."""
     A, B, C = model
     P, O = dense
     bt_dense = sr_bt(A, B, C, psd_factor(P), psd_factor(O), K)
@@ -134,8 +126,6 @@ def test_sr_bt_with_adi_factors(model, dense, factors):
 
     assert jnp.allclose(bt_adi.sigma[:K], bt_dense.sigma[:K], rtol=1e-6)
 
-    # Les bases peuvent différer (signes des vecteurs singuliers), mais la
-    # fonction de transfert du ROM, elle, doit être la même.
     for w in jnp.logspace(-3, 5, 20):
         g_d = _transfer(bt_dense.Ak, bt_dense.Bk, bt_dense.Ck, w)
         g_a = _transfer(bt_adi.Ak, bt_adi.Bk, bt_adi.Ck, w)

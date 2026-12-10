@@ -1,7 +1,6 @@
-""" LR_ADI algo presented by penzl
-we solve  A X + X A^T + G G^T = 0  without ever forming X:
-we directly build Z (n x r) with X ≈ Z Z^T.
-"""
+# LR_ADI algo presented by penzl
+# we solve  A X + X A^T + G G^T = 0  without ever forming X:
+
 import jax.numpy as jnp
 from jax.lax.linalg import tridiagonal_solve
 

@@ -1,53 +1,8 @@
-"""
-T6 - Expérience A : Lyapunov dense contre LR-ADI
-=================================================
+# time experiments for our different methods
 
-Question posée
---------------
-Pour obtenir les Gramiens quadratiques tronqués, on résout 4 équations de Lyapunov :
+# To run from the Git folder:
+    # uv run python src/qbt/experiments/experiment_timing.py
 
-    (1) A P1 + P1 A^T + B B^T            = 0      Gramien de contrôlabilité linéaire
-    (2) A^T Q1 + Q1 A + C^T C            = 0      Gramien d'observabilité linéaire
-    (3) A P  + P  A^T + B B^T + H(P1⊗P1)H^T = 0   Gramien quadratique tronqué P
-    (4) A^T Q + Q A  + C^T C + H2(P1⊗Q1)H2^T = 0  Gramien quadratique tronqué Q
-
-On les résout de deux façons :
-  - DENSE : diagonalisation de A (eigh), coût O(n^3) en temps et O(n^2) en mémoire.
-            -> lyap_dense (fait (1) et (2) d'un coup), solve_lyap_dense (fait (3) et (4)).
-  - LR-ADI : on ne forme jamais P ou Q, on construit un facteur Z (n x r) avec X ≈ Z Z^T.
-            Chaque itération = des solves tridiagonaux, coût O(n r) -> quasi linéaire en n.
-            -> lr_adi + compress_factor (+ compute_KP / compute_KQ pour le second membre).
-
-On veut montrer, quand n augmente :
-  a) le temps de chaque méthode (le dense doit exploser en n^3, l'ADI rester presque linéaire) ;
-  b) la précision de l'ADI : écart relatif ||Z Z^T - X_dense||_F / ||X_dense||_F ;
-  c) le rang des facteurs low-rank (il doit rester petit et à peu près constant en n).
-
-Produit attendu : un tableau temps/précision (affiché + sauvé en .csv) et une figure
-"temps en fonction de n" en log-log.
-
-Lancement
----------
-    uv run python src/qbt/experiments/experiment_timing.py
-
-Ce qui est déjà fait / ce qu'il te reste à faire
-------------------------------------------------
-DÉJÀ FAIT : le chronomètre `timed` (piège JAX expliqué dedans), la boucle sur n,
-            l'affichage du tableau, la sauvegarde csv et la figure.
-À FAIRE   : les trois fonctions marquées TODO :
-            1. run_dense   -> chronométrer les 4 Lyapunov en dense
-            2. run_lowrank -> chronométrer les 4 Lyapunov en LR-ADI
-            3. gramian_errors -> écarts entre Gramiens dense et low-rank
-            Tant qu'elles ne sont pas remplies, le script tourne quand même et affiche des nan.
-
-Conseils
---------
-- Commence avec N_VALUES = [100, 200] pour tester vite, puis élargis.
-- Le dense devient lent vers n = 3000-4000 (et D1 @ P1 @ D1.T est aussi en n^3).
-  Au-delà de N_DENSE_MAX on ne lance que l'ADI : c'est justement le message de l'expérience.
-- Ne réutilise PAS gramians_quad telle quelle : elle fait tout d'un bloc et imprime beaucoup,
-  on ne pourrait pas chronométrer chaque Lyapunov séparément. On recopie ses étapes ici.
-"""
 
 import time
 import csv
@@ -76,13 +31,12 @@ N_VALUES = [100, 200, 400, 800, 1600, 3200, 6400]
 N_DENSE_MAX = 3200  
 NU = 0.1
 J = 10                 
-TOL = 1e-10            # Stopping criterion for the ADI
-TOL_COMP = 1e-12       # Stopping criterion for compression
+TOL = 1e-10            
+TOL_COMP = 1e-12      
 N_REPEAT = 3           # we will keep the best of the N_REPEAT measures (the one with the less noise)
 
 
 # Timings 
-# ---------------------------------------------------------------------------
 
 def timed(f, *args, n_repeat=N_REPEAT):
     # Executes f(*args) and returns (results of f, best time execution (seconds))
@@ -104,26 +58,7 @@ def timed(f, *args, n_repeat=N_REPEAT):
 # ---------------------------------------------------------------------------
 
 def run_dense(A, B, C, D1):
-    """Résout les 4 Lyapunov en dense et chronomètre chaque étape.
-
-    Étapes (regarde gramians_quad_dens dans gramians_quad.py, c'est la même chose) :
-      étape 1 : P1, Q1 = lyap_dense(A, B, C)                      -> t_lin  (Lyapunov 1 et 2)
-      étape 2 : FP = B B^T + P1 ∘ (D1 P1 D1^T)                    -> t_rhs
-                FQ = C^T C + D1^T (P1 ∘ Q1) D1
-                (∘ = produit terme à terme, `*` en jnp)
-      étape 3 : P = solve_lyap_dense(A, FP)                        -> t_P   (Lyapunov 3)
-      étape 4 : Q = solve_lyap_dense(A.T, FQ)                      -> t_Q   (Lyapunov 4)
-
-    Utilise `timed` pour chaque étape. Pour l'étape 2, écris une petite fonction locale
-    (def rhs(P1, Q1): ... return FP, FQ) et chronomètre-la avec timed(rhs, P1, Q1).
-
-    Remarque : lyap_dense résout (1) et (2) avec une seule diagonalisation, on ne peut donc
-    pas séparer leurs temps -> une seule colonne t_lin. Côté ADI on les additionnera aussi.
-
-    Doit renvoyer un dict :
-        {"P1":..., "Q1":..., "P":..., "Q":...,
-         "t_lin":..., "t_rhs":..., "t_P":..., "t_Q":..., "t_total":...}
-    """
+    # solves the 4 Lyapunov equations (dense solve) and times it
     # step 1
     (P1, Q1), t_lin = timed(lyap_dense, A, B, C)     
 
@@ -150,39 +85,8 @@ def run_dense(A, B, C, D1):
 # low-rank ADI
 # ---------------------------------------------------------------------------
 def run_ADI(A, B, C, D1, shifts, tol_ADI = TOL , tol_comp = TOL_COMP):
-    """Résout les 4 Lyapunov en LR-ADI et chronomètre chaque étape.
+    # solves the 4 Lyapunov equations with LR-ADI and times it
 
-    Recopie les étapes de gramians_quad (gramians_quad.py) sans les print :
-      préparation (pas chronométrée, c'est juste extraire 3 vecteurs) :
-          dl, d, du       = tridiag_diagonals(A)
-          dl_T, d_T, du_T = tridiag_diagonals(A.T)
-      étape 1 : R1 = lr_adi(dl, d, du, B, shifts, TOL)            puis compress_factor(R1, TOL_COMP)
-                S1 = lr_adi(dl_T, d_T, du_T, C.T, shifts, TOL)    puis compress_factor(S1, TOL_COMP)
-                -> t_lin (Lyapunov 1 et 2, compression comprise)
-      étape 2 : KP = compute_KP(R1, D1, H_apply)
-                KQ = compute_KQ(R1, S1, D1, H2_apply)
-                GP = compress_factor(jnp.column_stack([B,   KP]), TOL_COMP)
-                GQ = compress_factor(jnp.column_stack([C.T, KQ]), TOL_COMP)
-                -> t_rhs
-      étape 3 : R = compress_factor(lr_adi(dl, d, du, GP, shifts, TOL), TOL_COMP)       -> t_P
-      étape 4 : S = compress_factor(lr_adi(dl_T, d_T, du_T, GQ, shifts, TOL), TOL_COMP) -> t_Q
-
-    Astuce : timed prend une fonction et ses arguments. Pour une étape qui enchaîne plusieurs
-    appels, écris une petite fonction locale, par exemple :
-        def step1():
-            R1 = compress_factor(lr_adi(dl, d, du, B, shifts, TOL), TOL_COMP)
-            S1 = ...
-            return R1, S1
-        (R1, S1), t_lin = timed(step1)
-
-    Garde aussi les rangs (nombre de colonnes) : R1.shape[1], S1.shape[1], R.shape[1], S.shape[1].
-    Ils montrent pourquoi l'ADI est bon marché : r << n.
-
-    Doit renvoyer un dict :
-        {"R1":..., "S1":..., "R":..., "S":...,
-         "rank_R1":..., "rank_S1":..., "rank_R":..., "rank_S":...,
-         "t_lin":..., "t_rhs":..., "t_P":..., "t_Q":..., "t_total":...}
-    """
     dl, d, du=tridiag_diagonals(A)
     dl_T, d_T, du_T = tridiag_diagonals(A.T)
 
@@ -286,21 +190,8 @@ def run_ADI_compressed(A, B, C, D1, shifts, tol_ADI=TOL, tol_comp=TOL_COMP):
 # Differences between the Gramians
 # ---------------------------------------------------------------------------
 def gramian_errors(dense, lowrank, lowrank_c):
-    """Écart relatif en norme de Frobenius entre Gramiens low-rank et dense.
+    # relative distance (in Frobenius norm) between the low-rank and dense gramians
 
-    dense, lowrank, lowrank_c = dicts renvoyés par run_dense, run_ADI, run_ADI_compressed.
-
-    Pour chaque paire, err = relative_error(Z @ Z.T, X_dense) :
-        err_P1 : R1 R1^T  contre  P1
-        err_Q1 : S1 S1^T  contre  Q1
-        err_P  : R  R^T   contre  P
-        err_Q  : S  S^T   contre  Q
-    Les clés terminées par "_c" sont les mêmes erreurs pour l'ADI compressé par cycle.
-
-    À quoi s'attendre : des erreurs autour de TOL / TOL_COMP pour P1, Q1, un peu plus
-    pour P, Q (les erreurs de l'étape 1 se propagent dans le second membre de l'étape 3).
-    Les deux versions de l'ADI doivent donner des erreurs du même ordre.
-    """
     errors = {}
     for suffix, lr in (("", lowrank), ("_c", lowrank_c)):
         errors["err_P1" + suffix] = float(relative_error(lr["R1"] @ lr["R1"].T, dense["P1"]))
@@ -384,16 +275,16 @@ def plot_times(rows, path):
 
     plt.figure(figsize=(7, 5))
     plt.loglog(n, t_dense, "o-", label="Lyapunov dense (eigh)")
-    plt.loglog(n, t_adi, "s-", label="LR-ADI (Penzl, compression finale)")
-    plt.loglog(n, t_adi_c, "^-", label="LR-ADI compressé à chaque cycle")
+    plt.loglog(n, t_adi, "s-", label="LR-ADI alternated with compressions")
+    plt.loglog(n, t_adi_c, "^-", label="compressed LR-ADI")
     # droites de référence : pente 3 (dense) et pente 1 (ADI), recalées sur le 1er point
     if np.isfinite(t_dense[0]):
         plt.loglog(n, t_dense[0] * (n / n[0]) ** 3, "k:", lw=1, label=r"$\propto n^3$")
     if np.isfinite(t_adi_c[0]):
         plt.loglog(n, t_adi_c[0] * (n / n[0]), "k--", lw=1, label=r"$\propto n$")
-    plt.xlabel("n (taille du système)")
-    plt.ylabel("temps des 4 Lyapunov (s)")
-    plt.title("Gramiens quadratiques : dense contre LR-ADI")
+    plt.xlabel("n (system's size)")
+    plt.ylabel("time of the 4 Lyapunov (s)")
+    plt.title("Quadratic Gramians: dense against LR-ADI")
     plt.grid(True, which="both", alpha=0.3)
     plt.legend()
     plt.tight_layout()

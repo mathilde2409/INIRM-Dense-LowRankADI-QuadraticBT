@@ -108,7 +108,7 @@ def gramians_quad(A,B,C,D1,shifts,tol, tol_comp=1e-8):
 
 def gramians_quad_dens(A,B,C,D1):
     #step 1
-    P1, Q1 = lyap_dense(A, B, C)#since lyap_dense sol directly both 
+    P1, Q1 = lyap_dense(A, B, C)    #since lyap_dense sol directly both 
     #step2
     FP = B @ B.T + P1 * (D1 @ P1 @ D1.T)
     FQ = C.T @ C + D1.T @ (P1 * Q1) @ D1
