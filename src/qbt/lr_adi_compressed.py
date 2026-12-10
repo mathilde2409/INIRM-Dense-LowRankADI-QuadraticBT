@@ -1,28 +1,4 @@
-"""LR-ADI de Penzl AVEC compression du facteur à chaque cycle de shifts.
-
-Même algorithme que lr_adi (Penzl 2006, Algorithme 1, LR-Smith(l)), avec une seule différence :
-le facteur accumulé Z est recompressé (SVD tronquée, compress_factor) à la fin de chaque cycle.
-Idée publiée sous le nom « modified low-rank Smith method »
-(Gugercin, Sorensen, Antoulas, Numerical Algorithms 32, 2003 [référence à vérifier]).
-
-Pourquoi
---------
-Chez Penzl, Z grandit de l*m colonnes par cycle et n'est jamais compressé : au bout de imax cycles
-il a imax*l*m colonnes. C'est sans danger quand m (colonnes de G) vaut 1 ou 2, ce que Penzl suppose.
-Pour les Gramiens quadratiques, G = GP a m ~ 60 colonnes : Z atteint ~6700 colonnes (> n), alors
-que son rang utile n'est que ~60. La SVD finale de ce Z coûte alors plus cher que le dense.
-
-Où intervient la compression (numérotation des étapes de Penzl)
---------------------------------------------------------------
-  Étapes 2-3 : construction de Z_l avec les l shifts            -> identique à lr_adi
-  Étape 4    : Z := Z_l                                          -> + COMPRESSION n°1 de Z
-  Boucle sur les cycles i = 1, 2, ... :
-    Étape 5  : W := M W, avec M = prod_j (A - p_j I)(A + p_j I)^-1   -> identique (W n'est PAS compressé)
-    Étape 6  : Z := [Z, W]                                       -> + COMPRESSION n°2 : Z := compress([Z, W])
-    Arrêt    : ||W||_F / ||Z_Penzl||_F < tol                    -> identique
-
-
-"""
+# commpressed LR-ADI algo  
 import jax.numpy as jnp
 from jax.lax.linalg import tridiagonal_solve
 

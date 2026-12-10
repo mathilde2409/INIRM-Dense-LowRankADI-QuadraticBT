@@ -1,7 +1,8 @@
-"""Tests T2 : Lyapunov dense + algorithme SR sur la partie linéaire.
+# Tests dense Lyapunov and square-root balanced truncation (SR) on the linear model.
+"""T2 tests: dense Lyapunov + SR algorithm on the linear part.
 
-Lancer depuis la racine du dépôt :   python -m pytest -v
-Tant que les TODO ne sont pas codés, seuls les tests du modèle passent.
+Run from the repository root:   python -m pytest -v
+Until the TODOs are implemented, only the model tests pass.
 """
 
 import jax.numpy as jnp
@@ -9,7 +10,7 @@ import numpy as np
 import pytest
 from scipy.linalg import solve_continuous_lyapunov
 
-import qbt  # noqa: F401  (active le float64)
+import qbt  # noqa: F401
 from qbt.lyap_dense import lyap_dense, lyap_residual
 from qbt.model_tmp import build_linear_tmp
 from qbt.sr_bt import psd_factor, sr_bt
@@ -36,8 +37,6 @@ def bt(model, gramians):
     return sr_bt(A, B, C, psd_factor(P), psd_factor(O), K)
 
 
-# First model trial 
-
 def test_float64_active():
     assert jnp.ones(1).dtype == jnp.float64
 
@@ -46,13 +45,10 @@ def test_model_shapes_and_stability(model):
     A, B, C = model
     assert A.shape == (N, N) and B.shape == (N, 1) and C.shape == (1, N)
     assert jnp.allclose(A, A.T)
-    # Point à vérifier du plan : valeurs propres réelles et négatives -> shifts réels.
     lam = jnp.linalg.eigvalsh(A)
     assert jnp.all(lam < 0)
     assert B.sum() > 0 and jnp.isclose(C.sum(), 1.0)
 
-
-# tests dense lyapunov
 
 def test_lyap_residuals(model, gramians):
     A, B, C = model
@@ -77,16 +73,12 @@ def test_gramians_match_scipy(model, gramians):
     assert np.linalg.norm(O - O_ref) / np.linalg.norm(O_ref) < 1e-8
 
 
-# --- psd_factor ---------------------------------------------------------------
-
 def test_psd_factor_reconstructs(gramians):
     for X in gramians:
         R = psd_factor(X)
-        assert R.shape[0] == N and R.shape[1] < N  # facteur mince : déjà du low-rank
+        assert R.shape[0] == N and R.shape[1] < N
         assert jnp.linalg.norm(R @ R.T - X) / jnp.linalg.norm(X) < 1e-10
 
-
-# --- sr_bt --------------------------------------------------------------------
 
 def test_hankel_values_sorted_positive(bt):
     s = bt.sigma
@@ -104,7 +96,7 @@ def test_biorthogonal(bt):
 
 
 def test_balanced(gramians, bt):
-    """Dans les coordonnées réduites, les deux Gramiens valent Sigma_k."""
+    """In the reduced coordinates, both Gramians equal Sigma_k."""
     P, O = gramians
     Sk = jnp.diag(bt.sigma[:K])
     tol = 1e-8 * bt.sigma[0]
@@ -122,7 +114,7 @@ def _transfer(A, B, C, w):
 
 
 def test_error_bound(model, bt):
-    """Borne du cours : ||G - G_k||_Hinf <= 2 * sum_{i>k} sigma_i (sur une grille)."""
+    """Bound from the course: ||G - G_k||_Hinf <= 2 * sum_{i>k} sigma_i (on a grid)."""
     A, B, C = model
     ws = jnp.logspace(-3, 5, 200)
     err = max(
@@ -130,5 +122,4 @@ def test_error_bound(model, bt):
     )
     bound = 2 * bt.sigma[K:].sum()
     assert err <= bound * (1 + 1e-6)
-    # Et l'erreur n'est pas triviale : elle dépasse sigma_{k+1} / 10.
     assert err >= 0.1 * bt.sigma[K]

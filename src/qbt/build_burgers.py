@@ -1,3 +1,5 @@
+# build the burger space discretized system 
+
 import jax.numpy as jnp
 
 def build_burgers(n,nu=0.1,input_zone=(0.1, 0.2), sensor_zone=(0.7, 0.8)):

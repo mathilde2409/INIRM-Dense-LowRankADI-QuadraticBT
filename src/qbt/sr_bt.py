@@ -1,17 +1,13 @@
-""" Goal: Build the ROM from the solution of the Lyap. equations
-These steps must hold for the dense solve AND the ADI. Hence, we don't take P and O as arguments 
-(as in ADI they're not available) but directly R, L (P ≈ R R^T, O ≈ L L^T) from the Cholesky decomposition
-We create a separate function for the Cholesky decomposition.
-"""
+# Goal: Build the ROM from the solution of the Lyap. equations (for the dense solve and the LR)
 
 from typing import NamedTuple
 import jax.numpy as jnp
 
 
 class BTResult(NamedTuple):
-    sigma: jnp.ndarray  # (r,)   toutes les valeurs singulières de Hankel, décroissantes
-    Vk: jnp.ndarray     # (n, k) projecteur à droite
-    Wk: jnp.ndarray     # (k, n) projecteur à gauche, Wk Vk = I_k
+    sigma: jnp.ndarray  # (r,)   
+    Vk: jnp.ndarray     # (n, k) 
+    Wk: jnp.ndarray     # (k, n) 
     Ak: jnp.ndarray     # (k, k) = Wk A Vk
     Bk: jnp.ndarray     # (k, m) = Wk B
     Ck: jnp.ndarray     # (p, k) = C Vk
